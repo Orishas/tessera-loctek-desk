@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10
+- A key lights by itself under a finger. Before, the whole tile lit.
+- Needs Tessera 0.4.113 or later (plugin API 0.31, firmware 0.72.0).
+
 ## 0.2.1 - 2026-11-24
 - The README says how to set up the desk's side: which desks fit, the parts, the wiring, the package to flash and the
   entities it gives. It also says on which screens the tile was tried, the real one and the preview tool apart.
