@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10
+- Eine Taste leuchtet unter dem Finger für sich. Vorher leuchtete die ganze Kachel.
+- Braucht Tessera 0.4.113 oder neuer (Plugin-API 0.31, Firmware 0.72.0).
+
 ## 0.2.1 - 2026-11-24
 - Das README sagt, wie die Seite des Tischs eingerichtet wird: welche Tische passen, die Teile, die Verdrahtung, das
   Paket zum Flashen und die Entitäten, die es liefert. Es sagt auch, auf welchen Screens die Kachel ausprobiert wurde,

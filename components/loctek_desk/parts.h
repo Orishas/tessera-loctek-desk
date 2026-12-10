@@ -10,6 +10,7 @@ inline lv_obj_t *key_block(lv_obj_t *parent) {
   lv_obj_t *b = tessera::ui::block(parent, theme::TRACK);
   lv_obj_set_style_pad_all(b, 0, 0);
   lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+  tessera::ui::takes_taps(b);   // pressed, the key lights by itself and the tile does not (plugin API 0.31)
   return b;
 }
 

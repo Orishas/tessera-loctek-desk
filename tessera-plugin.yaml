@@ -1,8 +1,8 @@
 # Loctek desk: a Loctek Motion or Flexispot desk on the screen, through the entities of the LoctekMotion package.
 # Every field is explained in docs/MANIFEST.md of tessera-plugins.
 id: loctek_desk
-version: 0.2.1
-api: "0.26"
+version: 0.3.0
+api: "0.31"
 icon: desk
 maintainer: Orishas
 license: MIT
