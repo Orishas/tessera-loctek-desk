@@ -14,7 +14,7 @@ class DeskTile : public tessera::Tile {
 
   void create(const tessera::TileContext &c) override;
   void on_state(JsonObjectConst data) override;
-  void on_tick(uint32_t epoch) override { paint(); }
+  void on_tick(uint32_t epoch) override;
   void on_theme() override { paint(); }
   void on_tap() override;
 
@@ -46,9 +46,8 @@ class DeskTile : public tessera::Tile {
   char unit_[16]{};
   bool key_ok_[KEYS]{};                // the key's entity is under `entities` and key_usable()
   bool lock_on_ = false;
-  Motion motion_;
-  // Which value fed motion_ last: the height or the position. A change of source starts motion_ afresh.
-  enum class Source : uint8_t { NONE, HEIGHT, POSITION } source_ = Source::NONE;
+  DeskMotion motion_;
+  bool painted_moving_ = false, painted_feedback_ = false;
   Feedback feedback_;
 
   // Parts.

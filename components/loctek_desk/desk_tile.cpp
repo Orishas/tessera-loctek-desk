@@ -4,6 +4,7 @@
 #include "parts.h"
 #include "esphome/core/hal.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -140,7 +141,12 @@ void DeskTile::on_state(JsonObjectConst data) {
 
   JsonVariantConst p = data["attributes"]["current_position"];
   float pos = 0;
-  has_position_ = p.is<float>() ? (pos = p.as<float>(), true) : parse_number(p.as<const char *>(), &pos);
+  if (p.is<float>()) {
+    pos = p.as<float>();
+    has_position_ = std::isfinite(pos);
+  } else {
+    has_position_ = parse_number(p.as<const char *>(), &pos);
+  }
   position_ = has_position_ ? position_of(pos) : 0;
 
   JsonObjectConst e = data["entities"];
@@ -148,7 +154,8 @@ void DeskTile::on_state(JsonObjectConst data) {
   JsonObjectConst h = e["height"];
   height_filled_ = !height_.empty() && !h.isNull();
   const char *hs = h["state"].as<const char *>();
-  height_number_ = height_filled_ && height_text(hs, height_text_, sizeof(height_text_));
+  float height = 0;
+  height_number_ = height_filled_ && height_text(hs, height_text_, sizeof(height_text_), &height);
   snprintf(unit_, sizeof(unit_), "%s", height_filled_ ? (h["attributes"]["unit_of_measurement"] | "") : "");
 
   for (int k = 0; k < KEYS; ++k) {
@@ -162,17 +169,14 @@ void DeskTile::on_state(JsonObjectConst data) {
   }
   lock_on_ = !option_[int(Key::LOCK)].empty() && strcmp(e["child_lock"]["state"] | "", "on") == 0;
 
-  const uint32_t now = esphome::millis();
-  float hv = 0;
-  Source source = Source::NONE;
-  if (height_number_ && parse_number(hs, &hv)) source = Source::HEIGHT;
-  else if (has_position_) source = Source::POSITION;
-  if (source != Source::NONE) {
-    if (source != source_) motion_.reset();  // a height and a position are no change of each other
-    source_ = source;
-    motion_.feed(source == Source::HEIGHT ? hv : float(position_), now);
-  }
+  motion_.update(height_number_, height, has_position_, pos, esphome::millis());
   paint();
+}
+
+void DeskTile::on_tick(uint32_t) {
+  // State and theme changes paint themselves. Only timed indicators need attention here.
+  const uint32_t now = esphome::millis();
+  if (moving(now) != painted_moving_ || feedback_.active(now) != painted_feedback_) paint();
 }
 
 const tessera::Text &DeskTile::entity_of(Key k) const {
@@ -180,19 +184,15 @@ const tessera::Text &DeskTile::entity_of(Key k) const {
 }
 
 bool DeskTile::key_takes(Key k) const {
-  if (!cover_usable_) return false;
-  return FACES[int(k)].option ? key_ok_[int(k)] : true;
+  return k != Key::NONE && may_send(k, cover_usable_ && !wrong_ && !entity_.empty(), key_ok_[int(k)]);
 }
 
 void DeskTile::on_tap() {
   if (wrong_) return;  // muted as the paint shows it
   const tessera::Point p = tessera::tap_point();
   const uint32_t now = esphome::millis();
-  const Key k = layout_.count ? hit(layout_, p.x, p.y)
-                              : small_tap(have_, moving(now), has_position_, position_);
-  if (k == Key::NONE) return;
-  const bool own = FACES[int(k)].option != nullptr;
-  if (!may_send(k, cover_usable_, own ? key_ok_[int(k)] : true)) return;
+  const Key k = tap_key(layout_, have_, p.x, p.y, moving(now), has_position_, position_);
+  if (!key_takes(k)) return;
   const std::string entity = roomy::plain(entity_of(k));
   const char *service = service_of(k, entity.c_str());
   if (!service) return;
@@ -204,6 +204,8 @@ void DeskTile::on_tap() {
 void DeskTile::paint() {
   const uint32_t now = esphome::millis();
   const bool moves = moving(now);
+  painted_moving_ = moves;
+  painted_feedback_ = feedback_.active(now);
   // No entity yet, or one of another domain: the desk icon and the line to choose it, no keys.
   const bool chosen = has_state_ && !wrong_;
   const char *note = nullptr;
@@ -287,7 +289,9 @@ void DeskTile::paint_block(bool usable, bool moving, bool chosen, const char *no
 
   ui::set_font(value_, font);
   ui::set_text(value_, main);
-  const Tone tone = moving && usable && !icon ? Tone::ACCENT : Tone::NORMAL;
+  // With no visible key, the height itself reports a failed action.
+  const bool failed = usable && !layout_.count && painted_feedback_ && feedback_.failed;
+  const Tone tone = failed ? Tone::ALERT : moving && usable && !icon ? Tone::ACCENT : Tone::NORMAL;
   const theme::Role ink = usable ? theme::INK : theme::MUTED;
   ui::set_tone(value_, tone, ink);
   show(value_, show_main);

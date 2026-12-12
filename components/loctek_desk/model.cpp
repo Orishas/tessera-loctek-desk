@@ -30,7 +30,7 @@ bool parse_number(const char *state, float *out) {
   return true;
 }
 
-bool height_text(const char *state, char *out, size_t size) {
+bool height_text(const char *state, char *out, size_t size, float *value) {
   if (!out || size == 0) return false;
   out[0] = 0;
   float v;
@@ -40,6 +40,7 @@ bool height_text(const char *state, char *out, size_t size) {
     out[0] = 0;
     return false;
   }
+  if (value) *value = v;
   return true;
 }
 
@@ -77,9 +78,17 @@ void Motion::reset() { seen_ = false; }
 
 bool Motion::moving(uint32_t now_ms) const { return changed_ && now_ms - changed_ms_ < MOVING_MS; }
 
+void DeskMotion::update(bool has_height, float height, bool has_position, float position, uint32_t now_ms) {
+  // Missing readings break the comparison, not the two-second Stop window.
+  if (has_height) height_.feed(height, now_ms);
+  else height_.reset();
+  if (has_position) position_.feed(position, now_ms);
+  else position_.reset();
+}
+
 namespace {
 struct Row {
-  Key keys[4];
+  Key keys[4]{};
   int n = 0;
 };
 const Key GROUPS[4][3] = {{Key::SIT, Key::STAND, Key::NONE},
@@ -203,6 +212,12 @@ Key small_tap(const Have &have, bool moving, bool has_position, int position) {
   if (!has_position) return Key::NONE;
   const Key k = clamp_position(position) < 50 ? Key::STAND : Key::SIT;
   return have.key[int(k)] ? k : Key::NONE;
+}
+
+Key tap_key(const Layout &layout, const Have &have, int x, int y, bool moving, bool has_position, int position) {
+  if (layout.count) return hit(layout, x, y);
+  if (x < 0 || y < 0 || x >= layout.block.w || y >= layout.block.h) return Key::NONE;
+  return small_tap(have, moving, has_position, position);
 }
 
 bool may_send(Key key, bool cover_usable, bool key_entity_usable) {

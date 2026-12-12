@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 - 2026-12-12
+- A change in either the height or the cover position now makes a tap on a tile without keys send Stop, even if the other reading lags.
+- A tile without keys ignores taps with missing or out-of-bounds coordinates and shows a failed send on the height itself.
+- The tile no longer repaints every second while idle.
+
 ## 0.3.0 - 2026-12-10
 - A key lights by itself under a finger. Before, the whole tile lit.
 - Needs Tessera 0.4.113 or later (plugin API 0.31, firmware 0.72.0).

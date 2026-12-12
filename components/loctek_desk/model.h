@@ -17,7 +17,7 @@ bool key_usable(const char *state);
 // The state as a number. A comma counts as a point. False for text that is no number or has anything after it.
 bool parse_number(const char *state, float *out);
 // One decimal, no unit: 73.5 -> "73.5", 114 -> "114.0". False (and out = "") when the state is no number.
-bool height_text(const char *state, char *out, size_t size);
+bool height_text(const char *state, char *out, size_t size, float *value = nullptr);
 // 0 to 100.
 int clamp_position(int position);
 // A position as Home Assistant sends it, clamped to 0..100 first, then rounded to the nearest: 61.6 -> 62. NaN is 0.
@@ -42,6 +42,15 @@ struct Motion {
   float last_ = 0;
   uint32_t changed_ms_ = 0;
   bool seen_ = false, changed_ = false;
+};
+
+// Readings arrive independently. A stale height must not mask movement reported by the cover.
+struct DeskMotion {
+  void update(bool has_height, float height, bool has_position, float position, uint32_t now_ms);
+  bool moving(uint32_t now_ms) const { return height_.moving(now_ms) || position_.moving(now_ms); }
+
+ private:
+  Motion height_, position_;
 };
 
 // How long a sent key shows PRESSED, and a key that could not send shows ALERT.
@@ -85,6 +94,8 @@ const char *service_of(Key key, const char *entity);
 // A tap on a tile without key rows: STOP while moving (always there: its entity is the cover); else STAND under 50 %, SIT from 50 %;
 // NONE without a position or when that key does not exist.
 Key small_tap(const Have &have, bool moving, bool has_position, int position);
+// Reject missing coordinates even on a tile where the whole height block is a shortcut.
+Key tap_key(const Layout &layout, const Have &have, int x, int y, bool moving, bool has_position, int position);
 // Whether a tap may send: the cover is usable, and the key's own entity is (UP, STOP, DOWN have none of their own).
 bool may_send(Key key, bool cover_usable, bool key_entity_usable);
 
