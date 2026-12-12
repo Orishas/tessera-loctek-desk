@@ -89,7 +89,10 @@ The keys **Sit** and **Stand** carry an icon, a seat (`mdi:seat`) and a person w
 (`mdi:human-handsup`), as Up, Stop, Down, Lock and Alarm carry theirs; the word is under the icon where the key is
 high enough. The keys 1 and 2 carry their number.
 
-While the desk moves, the height and the **Stop** key turn to the accent colour.
+While the desk moves, the height and the **Stop** key turn to the accent colour. The tile treats the desk as moving
+while the cover reports opening or closing, or for two seconds after either the height or the cover position changes.
+On a tile without keys, a tap during that time sends **Stop**. If both readings lag, the tile cannot detect movement
+until an update arrives.
 
 ## Where it was tried
 
@@ -116,7 +119,8 @@ every size of the tile, but no finger touches it and no desk moves.
   for five seconds, and while the switch holds, the key is drawn on an amber ground.
 - A key is muted and takes no tap only while its entity is `unavailable`. A button nobody has pressed yet (state
   `unknown`) works.
-- When Home Assistant cannot be reached for an action, the key shows the alert colour for two seconds.
+- When Home Assistant cannot be reached for an action, the key shows the alert colour for two seconds. On a tile
+  without keys, the height shows the alert instead.
 - The height shows only after the desk's controller woke. The package wakes it ten seconds after its ESP started. Until
   then the tile shows the position in percent. A height in inches is shown in inches; the tile converts nothing.
 - The screen must be allowed to perform Home Assistant actions (Tessera turns it on when it adds the screen).

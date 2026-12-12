@@ -22,6 +22,8 @@ static void test_key_usable() {
 }
 static void test_height_text() {
   char t[12];
+  float raw = 0;
+  assert(height_text("73,54", t, sizeof t, &raw) && !strcmp(t, "73.5") && raw == 73.54f);
   assert(height_text("73.5", t, sizeof t) && !strcmp(t, "73.5"));
   assert(height_text("114", t, sizeof t) && !strcmp(t, "114.0"));
   assert(height_text("73.50000", t, sizeof t) && !strcmp(t, "73.5"));
@@ -204,7 +206,59 @@ static void test_looks() {
   assert(look_of(Key::UP, true, false, false, f, 5000) == Look::NORMAL);
 }
 
+static void test_independent_readings() {
+  DeskMotion motion;
+  const Have h = all(1, 1);
+  const Layout compact = lay_out(100, 100, h, 4, 20);
+  motion.update(true, 73.5f, true, 20, 0);
+  assert(!motion.moving(0));
+  // Position changes before the height sensor catches up. The compact tile must stop, not stand.
+  motion.update(true, 73.5f, true, 20.25f, 100);
+  assert(tap_key(compact, h, 50, 50, motion.moving(100), true, 20) == Key::STOP);
+  motion.update(true, 74, true, 20.25f, 500);
+  assert(motion.moving(2499) && !motion.moving(2500));
+  // Missing data breaks the baseline. A restored sensor is not evidence of movement by itself.
+  motion.update(false, 0, true, 20.25f, 3000);
+  motion.update(true, 90, true, 20.25f, 3100);
+  assert(!motion.moving(3100));
+  motion.update(true, 91, false, 0, 3200);
+  motion.update(false, 0, false, 0, 3300);
+  assert(motion.moving(5199) && !motion.moving(5200));
+  motion.update(true, 95, true, 60, 5300);
+  assert(!motion.moving(5300));
+}
+
+static void test_tap_bounds() {
+  Have h = all(1, 1);
+  const Layout compact = lay_out(120, 80, h, 4, 20);
+  assert(tap_key(compact, h, -1, -1, false, true, 10) == Key::NONE);
+  assert(tap_key(compact, h, 120, 20, false, true, 10) == Key::NONE);
+  assert(tap_key(compact, h, 10, 80, true, true, 10) == Key::NONE);
+  assert(tap_key(compact, h, 119, 79, false, true, 10) == Key::STAND);
+  assert(tap_key(compact, h, 0, 0, true, false, 0) == Key::STOP);
+  h = all(2, 2);
+  const Layout full = lay_out(480, 480, h, 8, 40);
+  assert(tap_key(full, h, 0, 0, false, true, 10) == Key::NONE);
+  for (int i = 0; i < full.count; ++i) {
+    const Slot &s = full.slots[i];
+    assert(tap_key(full, h, s.r.x, s.r.y, false, true, 10) == s.key);
+  }
+}
+
+static void test_clock_wrap() {
+  Motion motion;
+  motion.feed(0, UINT32_MAX - 1000);
+  motion.feed(1, UINT32_MAX - 999);
+  assert(motion.moving(999) && !motion.moving(1000));
+  Feedback f;
+  f.set(Key::STOP, false, UINT32_MAX - 999);
+  assert(f.active(999) && !f.active(1000));
+}
+
 int main() {
+  test_independent_readings();
+  test_tap_bounds();
+  test_clock_wrap();
   test_usable();
   test_key_usable();
   test_height_text();
